@@ -1,0 +1,21 @@
+
+{
+  "id": "/",
+  "name": "HalalEats - Halal Restaurant Finder",
+  "short_name": "HalalEats",
+  "description": "Find halal restaurants, menus and pickup options near you.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#181a1d",
+  "theme_color": "#181a1d",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
