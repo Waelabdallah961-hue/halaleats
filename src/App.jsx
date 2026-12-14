@@ -12,6 +12,7 @@ export default function App() {
   const markersRef = useRef([]);
 
   const [zip, setZip] = useState("");
+  const [smartQuery, setSmartQuery] = useState("");
   const [restaurants, setRestaurants] = useState([]);
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -104,6 +105,7 @@ export default function App() {
             menu: tags.menu || "",
             image: tags.image || "",
             cuisine: tags.cuisine || "Restaurant",
+            searchableTags: Object.entries(tags).map(([key, value]) => `${key} ${value}`).join(" "),
             takeaway: tags.takeaway || "",
             delivery: tags.delivery || "",
             halal: tags["diet:halal"] || "",
@@ -268,12 +270,62 @@ export default function App() {
     return "Halal status unverified";
   }
 
+  // Natural-language-style matching over real OpenStreetMap listing fields.
+  // This is keyword intelligence, not an AI claim or halal certification.
+  const queryTerms = smartQuery
+    .toLowerCase()
+    .replace(/[^a-z0-9\\s-]/g, " ")
+    .split(/\\s+/)
+    .filter(Boolean)
+    .flatMap(term => {
+      const synonyms = {
+        burger: ["burger", "burgers", "hamburger"],
+        burgers: ["burger", "burgers", "hamburger"],
+        chicken: ["chicken", "poultry"],
+        pizza: ["pizza", "pizzeria"],
+        coffee: ["coffee", "cafe", "café"],
+        cafe: ["cafe", "café", "coffee"],
+        café: ["cafe", "café", "coffee"],
+        family: ["family"],
+        halal: ["halal"],
+        arabic: ["arab", "middle eastern"],
+        mediterranean: ["mediterranean", "middle eastern"],
+        turkish: ["turkish"],
+        indian: ["indian"],
+        pakistani: ["pakistani"],
+        mexican: ["mexican"],
+        sushi: ["sushi", "japanese"],
+        breakfast: ["breakfast", "brunch"],
+        dessert: ["dessert", "bakery", "ice cream"],
+        sweets: ["dessert", "bakery", "ice cream"],
+        fast: ["fast food", "fast_food"],
+        casual: ["casual"],
+      };
+      const ignored = new Set([
+        "near", "me", "nearby", "find", "show", "want", "looking", "for",
+        "a", "an", "the", "food", "restaurant", "restaurants", "place",
+        "places", "with", "and", "or", "good", "best", "some", "please",
+        "night", "dinner", "lunch", "family-friendly", "friendly", "date",
+        "date-night", "special", "occasion", "options", "around",
+      ]);
+      if (ignored.has(term)) return [];
+      return synonyms[term] || [term];
+    });
+
   const filteredRestaurants = restaurants.filter(restaurant => {
     if (pickupOnly && restaurant.takeaway !== "yes") return false;
     if (deliveryOnly && restaurant.delivery !== "yes") return false;
     if (halalOnly && restaurant.halal !== "yes") return false;
 
-    return true;
+    const searchable = [
+      restaurant.name,
+      restaurant.cuisine,
+      restaurant.type,
+      restaurant.address,
+      restaurant.searchableTags,
+    ].join(" ").toLowerCase();
+
+    return queryTerms.every(term => searchable.includes(term));
   });
 
   return (
@@ -317,6 +369,26 @@ export default function App() {
             Search
           </button>
         </form>
+
+        <form className="zip-form smart-search-form" onSubmit={event => event.preventDefault()}>
+          <span className="zip-icon">⌕</span>
+          <input
+            value={smartQuery}
+            onChange={event => setSmartQuery(event.target.value)}
+            placeholder="Try: halal burgers, Turkish food, coffee nearby…"
+            aria-label="Search restaurants by food, cuisine, or keywords"
+          />
+          {smartQuery && (
+            <button type="button" onClick={() => setSmartQuery("")}>
+              Clear
+            </button>
+          )}
+        </form>
+
+        <p className="search-hint">
+          Smart keyword search matches real restaurant names, cuisines, and OpenStreetMap tags.
+          Family-friendly and date-night suitability may not be listed in the map data.
+        </p>
 
         <div className="toolbar">
           <button className="control-button primary" onClick={locateMe}>
@@ -373,8 +445,7 @@ export default function App() {
         <div className="results-heading">
           <div>
             <p className="eyebrow">NEARBY DISCOVERY</p>
-            <h2>Restaurants</h2>
-          </div>
+            <h2>Restaurants</h2>\n            {smartQuery && <p className="search-hint">Search: “{smartQuery}”</p>}\n          </div>
 
           <span className="result-count">
             {filteredRestaurants.length} places
